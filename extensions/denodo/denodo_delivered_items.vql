@@ -1,0 +1,43 @@
+-- Denodo VQL. Run it in the Design Studio VQL Shell
+-- after you have created the three base views in the UI (CSV and JDBC data sources):
+--   bv_order_items           <- delimited-file data source on data/order_items_sample.csv
+--   bv_products              <- delimited-file data source on data/products_sample.csv
+--   bv_distribution_centers  <- JDBC data source on the MySQL container (table returns_dc.distribution_centers)
+--
+-- Everything below happens *virtually*: Denodo pushes the MySQL part down to MySQL, reads the CSVs,
+-- and joins in its own engine. Nothing is copied into a new database. That's the point of data virtualization.
+
+-- 1. Derived view: the same join as the delivered_items CTE in 02_return_rate_overview.sql
+CREATE OR REPLACE VIEW dv_delivered_items AS
+SELECT oi.id,
+       oi.status,
+       oi.sale_price,
+       oi.created_at,
+       p.category,
+       p.department,
+       dc.name AS distribution_center
+FROM bv_order_items AS oi
+INNER JOIN bv_products AS p
+        ON oi.product_id = p.id
+INNER JOIN bv_distribution_centers AS dc
+        ON p.distribution_center_id = dc.id
+WHERE oi.status IN ('Complete', 'Returned');
+
+-- 2. Query it: return rate by distribution centre (the one cut BigQuery 02 left as a TODO)
+SELECT distribution_center,
+       COUNT(*)                                                   AS items,
+       SUM(CASE WHEN status = 'Returned' THEN 1 ELSE 0 END)       AS returned_items,
+       ROUND(CAST(SUM(CASE WHEN status = 'Returned' THEN 1 ELSE 0 END) AS DOUBLE)
+             / COUNT(*), 4)                                       AS return_rate,
+       ROUND(SUM(CASE WHEN status = 'Returned' THEN sale_price ELSE 0 END), 2) AS returned_revenue
+FROM dv_delivered_items
+GROUP BY distribution_center
+ORDER BY returned_revenue DESC;
+
+-- 3. To check that the virtual view is right, compare one number with Oracle:
+--    SELECT COUNT(*) FROM dv_delivered_items;   -- should equal the row count of the delivered_items CTE in Oracle
+--
+-- Interview talking points:
+--   - The execution trace (available after you run a query in Design Studio) shows which part ran in MySQL vs in Denodo.
+--   - If both sources were in the same database, Denodo would push the whole join down ("delegation").
+--   - Caching: you could enable cache on dv_delivered_items so the CSVs aren't re-read on every query.

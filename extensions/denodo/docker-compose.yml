@@ -1,0 +1,27 @@
+# Local MySQL (Docker) that Denodo reads as a JDBC source.
+#   cd oracle/denodo && docker compose up -d
+# It creates database `returns_dc` with the 10-row distribution_centers table loaded from ../data/distribution_centers.csv.
+# Connect from Denodo with:
+#   JDBC URL  jdbc:mysql://host.docker.internal:3306/returns_dc   (if Denodo runs in Docker)
+#             jdbc:mysql://localhost:3306/returns_dc              (if Denodo runs directly on your Mac)
+#   user denodo / password denodo_practice   (local practice only; change it if you expose the port)
+# Stop with: docker compose down   (add -v to wipe the data and reload from the CSV next time)
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: returns-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root_practice
+      MYSQL_DATABASE: returns_dc
+      MYSQL_USER: denodo
+      MYSQL_PASSWORD: denodo_practice
+    # secure-file-priv="" lets the init script read the CSV. MySQL's entrypoint tries to chown a named
+    # secure-file-priv folder, which fails on a read-only mount. Fine for a local practice database.
+    command: ["--secure-file-priv="]
+    volumes:
+      - ../data:/csv:ro
+      - ./00_normalise_csv.sh:/docker-entrypoint-initdb.d/00_normalise_csv.sh:ro
+      - ./mysql_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
