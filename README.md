@@ -45,7 +45,9 @@ vba/
 dashboard/
   metric_definitions.md       one line per KPI: definition, formula, why it matters
 memo/
-  business_case.md            one-page narrative: problem, root cause, recommendation, impact, risks
+  business_case_1page.pdf     one-page memo: problem, root cause, recommendation, impact, risks
+  business_case_1page.md      same memo as Markdown
+  business_case.md            full memo with evidence log and definitions
 screenshots/
   (workbook and dashboard screenshots for GitHub)
 ```
